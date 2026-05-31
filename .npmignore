@@ -1,0 +1,9 @@
+.opencode/
+.plans/
+src/
+coverage/
+node_modules/
+tsconfig.json
+tsup.config.ts
+vitest.config.*
+*.log
