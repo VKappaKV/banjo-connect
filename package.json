@@ -41,6 +41,9 @@
     "type": "git",
     "url": "https://github.com/VKappaKV/banjo-connect"
   },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
   "dependencies": {
     "algosdk": "^3.5.2"
   },
