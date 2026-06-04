@@ -1,5 +1,5 @@
 {
-  "name": "banjo-connect",
+  "name": "@vkappakv/banjo-connect",
   "version": "0.1.0",
   "description": "Connector for Banjo wallet on Algorand.",
   "type": "module",
