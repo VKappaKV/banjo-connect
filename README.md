@@ -1,11 +1,9 @@
 # banjo-connect
 
-Framework-independent TypeScript connector for Algorand dApps that need to communicate with [Banjo wallet](https://banjo.app).
+Connector for Algorand dApps that need to communicate with [Banjo wallet](https://banjo.app).
 
 - **Extension mode** — automatically detects the Banjo browser extension via `window.banjo`
 - **Web fallback** — opens Banjo web app in a popup when the extension is unavailable (`forceWeb` or no extension)
-- **Strongly typed** — all protocol types are exported from the package root
-- **No framework dependency** — works with any frontend framework (React, Svelte, Vue, vanilla JS)
 
 ## Install
 
@@ -46,10 +44,10 @@ const response = await banjo.signData(
 
 // Add network
 await banjo.addNetwork({
-  name: "MyNetwork",
-  genesisID: "mynet-v1.0",
-  algod: { url: "https://mynet-api.nodely.dev", port: "", token: "" },
-  explorer: "https://mynet.loexplorer.io",
+  name: "Mainnet",
+  genesisID: "mainnet-v1.0",
+  algod: { url: "https://mainnet-api.nodely.dev", port: "", token: "" },
+  explorer: "https://mainnet.loexplorer.io",
 });
 
 // Atomic swap
