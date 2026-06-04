@@ -1,7 +1,7 @@
 {
   "name": "banjo-connect",
   "version": "0.1.0",
-  "description": "Framework-independent TypeScript connector for Banjo wallet dApps on Algorand.",
+  "description": "Connector for Banjo wallet on Algorand.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -23,7 +23,9 @@
     "build": "tsup",
     "check": "tsc --noEmit",
     "test": "vitest run",
-    "prepack": "pnpm run build"
+    "prepack": "pnpm run build",
+    "lint": "biome check src",
+    "format": "biome format --write src"
   },
   "keywords": [
     "algorand",
@@ -33,16 +35,17 @@
     "signing",
     "transaction"
   ],
-  "author": "",
+  "author": "VKappaKV",
   "license": "ISC",
   "repository": {
     "type": "git",
-    "url": ""
+    "url": "https://github.com/VKappaKV/banjo-connect"
   },
   "dependencies": {
     "algosdk": "^3.5.2"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.4.16",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
     "vitest": "^4.1.7"
