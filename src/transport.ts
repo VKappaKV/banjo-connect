@@ -1,4 +1,4 @@
-import type { WalletProtocolAction } from "./types";
+import type { WalletProtocolAction, WalletProtocolResponse } from "./types";
 
 export const WEB_ROUTES: Record<WalletProtocolAction, string> = {
 	connect: "connect",
