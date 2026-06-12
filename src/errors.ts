@@ -30,8 +30,6 @@ export class BanjoConnectError extends Error {
 
 export class SignTxnsError extends BanjoConnectError {}
 export class SignDataError extends BanjoConnectError {}
-export class AddNetworkError extends BanjoConnectError {}
-export class SwapError extends BanjoConnectError {}
 
 export function toBanjoConnectError(error: unknown): BanjoConnectError {
 	if (error instanceof BanjoConnectError) return error;

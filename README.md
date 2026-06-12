@@ -1,9 +1,10 @@
 # banjo-connect
 
-Connector for Algorand dApps that need to communicate with [Banjo wallet](https://banjo.app).
+Connector for Algorand dApps that need to connect to [Banjo wallet](https://banjo.app) and request signatures.
 
 - **Extension mode** — automatically detects the Banjo browser extension via `window.banjo`
 - **Web fallback** — opens Banjo web app in a popup when the extension is unavailable (`forceWeb` or no extension)
+- **Narrow dApp surface** — supports only connect, transaction signing, and data signing
 
 ## Install
 
@@ -41,17 +42,6 @@ const response = await banjo.signData(
   "base64-encoded-json-data",
   { scope: 1, encoding: "base64" },
 );
-
-// Add network
-await banjo.addNetwork({
-  name: "Mainnet",
-  genesisID: "mainnet-v1.0",
-  algod: { url: "https://mainnet-api.nodely.dev", port: "", token: "" },
-  explorer: "https://mainnet.loexplorer.io",
-});
-
-// Atomic swap
-await banjo.swap(txn1Bytes, txn2Bytes);
 ```
 
 ## API
@@ -82,17 +72,7 @@ Sign one or more transactions. Returns an array of signed transaction bytes (or 
 
 Sign data using the SIWA (Sign-In With Algorand) protocol. Returns the signature, signer, and authenticator data as `Uint8Array`.
 
-### `banjo.addNetwork(network: Network): Promise<void>`
-
-Add a custom Algorand network configuration to Banjo wallet.
-
-### `banjo.swap(tx1: Uint8Array, tx2: Uint8Array): Promise<unknown>`
-
-Send an atomic swap request involving two unsigned transactions.
-
-### `banjo.request(action: string, payload?: Record<string, unknown>): Promise<T>`
-
-Low-level generic request to the Banjo wallet. Only available in extension mode.
+Network management, swaps, and other wallet-app actions are intentionally outside this package. Open Banjo wallet itself for those flows.
 
 ## Error Handling
 
@@ -103,8 +83,6 @@ import BanjoConnect, {
   BanjoConnectError,
   SignTxnsError,
   SignDataError,
-  AddNetworkError,
-  SwapError,
 } from "banjo-connect";
 
 try {
@@ -132,10 +110,9 @@ By default, `banjo-connect` automatically detects the Banjo browser extension:
 
 ```ts
 import type {
-  Address, Base64, TxHash, TxnStr, SignedTxnStr,
+  Address, Base64, TxnStr, SignedTxnStr,
   WalletTransaction, MultisigMetadata, SignTxnsOpts,
   SignDataMetadata, SignDataResponse,
-  Network, NetworkClient,
   WalletProtocolAction, WalletProtocolResponse,
 } from "banjo-connect";
 ```

@@ -31,10 +31,3 @@ export function normalizeSignDataResponse(response: {
 			: { authenticatorData: toBytes(response.authenticatorData) }),
 	};
 }
-
-export function serializeSwapRequest(
-	tx1: Uint8Array,
-	tx2: Uint8Array,
-): { tx1: string; tx2: string } {
-	return { tx1: algosdk.bytesToBase64(tx1), tx2: algosdk.bytesToBase64(tx2) };
-}

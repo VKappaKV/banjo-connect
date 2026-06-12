@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
 	normalizeSignDataResponse,
 	normalizeSignedTxns,
-	serializeSwapRequest,
 	toBytes,
 } from "./serializers";
 
@@ -58,15 +57,5 @@ describe("serializers", () => {
 		expect(result.signature).toEqual(new Uint8Array([1, 2, 3]));
 		expect(result.signer).toEqual(new Uint8Array([4, 5, 6]));
 		expect(result.authenticatorData).toBeUndefined();
-	});
-
-	it("serializes swap request", () => {
-		const tx1 = new Uint8Array([1, 2, 3]);
-		const tx2 = new Uint8Array([4, 5, 6]);
-		const result = serializeSwapRequest(tx1, tx2);
-		expect(result).toEqual({
-			tx1: algosdk.bytesToBase64(tx1),
-			tx2: algosdk.bytesToBase64(tx2),
-		});
 	});
 });

@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-	AddNetworkError,
 	BanjoConnectError,
 	mapProtocolError,
 	protocolErrorCodes,
 	SignDataError,
 	SignTxnsError,
-	SwapError,
 	toBanjoConnectError,
 } from "./errors";
 
@@ -24,12 +22,6 @@ describe("errors", () => {
 			BanjoConnectError,
 		);
 		expect(new SignDataError("sign data failed", 4600)).toBeInstanceOf(
-			BanjoConnectError,
-		);
-		expect(new AddNetworkError("add network failed", 4300)).toBeInstanceOf(
-			BanjoConnectError,
-		);
-		expect(new SwapError("swap failed", 4300)).toBeInstanceOf(
 			BanjoConnectError,
 		);
 	});

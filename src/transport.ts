@@ -1,36 +1,52 @@
-import type { WalletProtocolAction, WalletProtocolResponse } from "./types";
+import { protocolErrorCodes } from "./errors";
+import type {
+	WalletProtocolAction,
+	WalletProtocolRequest,
+	WalletProtocolResponse,
+} from "./types";
+
+type BanjoProvider = {
+	isBanjo?: boolean;
+	request?: (request: Record<string, unknown>) => unknown;
+};
+
+type WebProtocolRequest = WalletProtocolRequest & {
+	id?: string;
+	name?: string;
+};
 
 export const WEB_ROUTES: Record<WalletProtocolAction, string> = {
 	connect: "connect",
 	sign: "sign",
-	data: "auth",
-	network: "network",
-	swap: "swap",
+	data: "sign",
 };
 
-export function detectExtension(): boolean {
-	return !!(
+function banjoProvider(): BanjoProvider | undefined {
+	return (
 		globalThis as typeof globalThis & {
-			window?: { banjo?: { isBanjo?: boolean } };
+			window?: { banjo?: BanjoProvider };
 		}
-	).window?.banjo?.isBanjo;
+	).window?.banjo;
+}
+
+export function detectExtension(): boolean {
+	const provider = banjoProvider();
+	return provider?.isBanjo === true && typeof provider.request === "function";
 }
 
 export function extensionRequest<T>(
-	action: string,
+	action: WalletProtocolAction,
 	payload?: Record<string, unknown>,
 ): Promise<T> {
-	const banjo = (
-		globalThis as typeof globalThis & {
-			window?: { banjo?: { request?: (...args: unknown[]) => unknown } };
-		}
-	).window?.banjo;
+	const banjo = banjoProvider();
 	if (!banjo?.request) throw new Error("Banjo extension not available");
 
 	return banjo.request({ action, ...payload }) as Promise<T>;
 }
 
 export function openPopup(url: string, siteName?: string): Window | null {
+	if (typeof globalThis.open !== "function") return null;
+
 	const width = 400;
 	const height = 700;
 	const left = (globalThis.screen?.width ?? 1024) / 2 - width / 2;
@@ -39,22 +55,66 @@ export function openPopup(url: string, siteName?: string): Window | null {
 	return globalThis.open(url, siteName ?? "Banjo", features);
 }
 
+function requestId(): string {
+	const crypto = globalThis.crypto as Crypto | undefined;
+	if (typeof crypto?.randomUUID === "function") return crypto.randomUUID();
+
+	return `web-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function errorWithCode(message: string, code: number, data?: unknown): Error {
+	const error = new Error(message) as Error & { code?: number; data?: unknown };
+	error.code = code;
+	if (data !== undefined) error.data = data;
+	return error;
+}
+
+function openerOrigin(): string | undefined {
+	try {
+		return globalThis.location?.origin;
+	} catch {
+		return undefined;
+	}
+}
+
+export function buildWebRequestUrl(
+	baseUrl: string,
+	request: WebProtocolRequest,
+): string {
+	const route = WEB_ROUTES[request.action];
+	const url = new URL(baseUrl);
+	const query = new URLSearchParams({
+		action: request.action,
+		requestId: request.id ?? requestId(),
+	});
+	const origin = openerOrigin();
+
+	if (origin) query.set("origin", origin);
+	if (request.name) query.set("name", request.name);
+	if (request.action === "connect") query.set("genesisID", request.genesisID);
+
+	url.search = query.toString();
+	url.hash = `/${route}`;
+
+	return url.toString();
+}
+
 export function webRequest<T>(
 	baseUrl: string,
-	action: WalletProtocolAction,
-	params: Record<string, string>,
+	request: WebProtocolRequest,
 	timeoutMs: number,
 ): Promise<T> {
-	const route = WEB_ROUTES[action];
-	const query = new URLSearchParams(params).toString();
-	const url = `${baseUrl}/${route}?${query}`;
+	const id = request.id ?? requestId();
+	const payload = { ...request, id };
+	const url = buildWebRequestUrl(baseUrl, payload);
 
 	return new Promise((resolve, reject) => {
-		const popup = openPopup(url, params.name);
+		const popup = openPopup(url, request.name);
 		if (!popup) {
 			reject(
-				new Error(
+				errorWithCode(
 					"Popup was blocked by the browser. Please allow popups for this site.",
+					protocolErrorCodes.invalidRequest,
 				),
 			);
 			return;
@@ -64,13 +124,37 @@ export function webRequest<T>(
 		let settled = false;
 		const origin = new URL(baseUrl).origin;
 
+		function cleanup() {
+			globalThis.clearTimeout(timer);
+			globalThis.clearInterval(closePoll);
+			globalThis.removeEventListener("message", onMessage);
+		}
+
 		const timer = globalThis.setTimeout(() => {
 			if (!settled) {
 				settled = true;
-				globalThis.removeEventListener("message", onMessage);
-				reject(new Error("Banjo request timed out"));
+				cleanup();
+				reject(
+					errorWithCode(
+						"Banjo request timed out",
+						protocolErrorCodes.modalRejected,
+					),
+				);
 			}
 		}, timeoutMs);
+
+		const closePoll = globalThis.setInterval(() => {
+			if (settled || !win.closed) return;
+
+			settled = true;
+			cleanup();
+			reject(
+				errorWithCode(
+					"Banjo popup was closed before the request completed",
+					protocolErrorCodes.modalRejected,
+				),
+			);
+		}, 500);
 
 		function onMessage(event: MessageEvent<unknown>) {
 			if (event.origin !== origin || settled) return;
@@ -78,23 +162,30 @@ export function webRequest<T>(
 			const response = event.data as WalletProtocolResponse;
 
 			if (response.action === "ready") {
-				win.postMessage(params, origin);
+				win.postMessage(payload, origin);
 				return;
 			}
 
 			settled = true;
-			globalThis.clearTimeout(timer);
-			globalThis.removeEventListener("message", onMessage);
+			cleanup();
 
 			if (response.action === "error") {
-				const err = new Error(response.error ?? "Banjo request failed");
-				(err as Error & { code: number }).code = response.code ?? 4100;
+				const err = errorWithCode(
+					response.error ?? "Banjo request failed",
+					response.code ?? protocolErrorCodes.modalRejected,
+					response.data,
+				);
 				reject(err);
 				return;
 			}
 
 			if (response.action === "close") {
-				reject(new Error("User rejected the request"));
+				reject(
+					errorWithCode(
+						"User rejected the request",
+						protocolErrorCodes.modalRejected,
+					),
+				);
 				return;
 			}
 

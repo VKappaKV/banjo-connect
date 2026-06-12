@@ -43,7 +43,9 @@ describe("BanjoConnect", () => {
 		});
 
 		it("returns true when extension present", () => {
-			vi.stubGlobal("window", { banjo: { isBanjo: true } });
+			vi.stubGlobal("window", {
+				banjo: { isBanjo: true, request: vi.fn() },
+			});
 			const bc = new BanjoConnect();
 			expect(bc.isAvailable()).toBe(true);
 		});
@@ -86,10 +88,52 @@ describe("BanjoConnect", () => {
 			);
 		});
 
-		it("throws error when no extension and no baseUrl", async () => {
-			const bc = new BanjoConnect("Test");
+		it("falls back to the web popup when no extension is installed", async () => {
+			const listeners = new Map<string, EventListener>();
+			const addEventListener = vi.fn(
+				(type: string, listener: EventListener) => {
+					listeners.set(type, listener);
+				},
+			);
+			const postMessage = vi.fn();
+			const open = vi.fn<typeof globalThis.open>(
+				() => ({ closed: false, postMessage }) as unknown as Window,
+			);
+			vi.stubGlobal("addEventListener", addEventListener);
+			vi.stubGlobal("removeEventListener", vi.fn());
+			vi.stubGlobal("open", open);
+			vi.stubGlobal("screen", { width: 1024, height: 768 });
+			vi.stubGlobal("location", { origin: "https://dapp.example" });
+			const bc = new BanjoConnect("Test dApp");
 
-			await expect(bc.connect("testnet-v1.0")).rejects.toThrow();
+			const connect = bc.connect("testnet-v1.0");
+
+			expect(open.mock.calls[0][0]).toContain("action=connect");
+			expect(open.mock.calls[0][0]).toContain("#/connect");
+
+			listeners.get("message")?.(
+				new MessageEvent("message", {
+					origin: "https://banjo.app",
+					data: { action: "ready" },
+				}),
+			);
+			expect(postMessage).toHaveBeenCalledWith(
+				expect.objectContaining({
+					action: "connect",
+					genesisID: "testnet-v1.0",
+					name: "Test dApp",
+				}),
+				"https://banjo.app",
+			);
+
+			listeners.get("message")?.(
+				new MessageEvent("message", {
+					origin: "https://banjo.app",
+					data: { action: "connect", addrs: ["ADDR1"], debug: false },
+				}),
+			);
+
+			await expect(connect).resolves.toEqual(["ADDR1"]);
 		});
 	});
 
@@ -135,58 +179,13 @@ describe("BanjoConnect", () => {
 		});
 	});
 
-	describe("swap", () => {
-		it("uses extension with base64 serialized txns", async () => {
-			const mockRequest = vi.fn().mockResolvedValue({ success: true });
-			vi.stubGlobal("window", {
-				banjo: { isBanjo: true, request: mockRequest },
-			});
-			const bc = new BanjoConnect();
-
-			const tx1 = new Uint8Array([1, 2, 3]);
-			const tx2 = new Uint8Array([4, 5, 6]);
-			const result = await bc.swap(tx1, tx2);
-
-			expect(mockRequest).toHaveBeenCalledWith({
-				action: "swap",
-				tx1: algosdk.bytesToBase64(tx1),
-				tx2: algosdk.bytesToBase64(tx2),
-			});
-			expect(result).toEqual({ success: true });
-		});
-	});
-
-	describe("addNetwork", () => {
-		it("uses extension", async () => {
-			const mockRequest = vi.fn().mockResolvedValue(undefined);
-			vi.stubGlobal("window", {
-				banjo: { isBanjo: true, request: mockRequest },
-			});
-			const bc = new BanjoConnect();
-
-			await bc.addNetwork({
-				name: "TestNet",
-				genesisID: "testnet-v1.0",
-				algod: {
-					url: "https://testnet-api.4160.nodely.dev",
-					port: "",
-					token: "",
-				},
-				explorer: "https://testnet.loexplorer.io",
-			});
-
-			expect(mockRequest).toHaveBeenCalledWith({
-				action: "network",
-				network: expect.objectContaining({ name: "TestNet" }),
-			});
-		});
-	});
-
 	describe("setForceWeb", () => {
 		it("toggles forceWeb flag", () => {
 			const bc = new BanjoConnect();
 			expect(bc.isAvailable()).toBe(false);
-			vi.stubGlobal("window", { banjo: { isBanjo: true } });
+			vi.stubGlobal("window", {
+				banjo: { isBanjo: true, request: vi.fn() },
+			});
 			expect(bc.isAvailable()).toBe(true);
 			bc.setForceWeb(true);
 			expect(bc.isAvailable()).toBe(false);

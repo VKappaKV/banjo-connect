@@ -42,41 +42,12 @@ export interface SignDataResponse {
 	authenticatorData?: Uint8Array;
 }
 
-export interface NetworkClient {
-	url: string;
-	port: string;
-	token: string;
-}
-
-export interface Network {
-	name: string;
-	genesisID: string;
-	genesisHash?: string;
-	algod: NetworkClient;
-	indexer?: NetworkClient;
-	kmd?: NetworkClient;
-	fallback?: {
-		algod: NetworkClient;
-		indexer: NetworkClient;
-	};
-	explorer: string;
-	nfdUrl?: string;
-	inboxRouter?: number;
-	lutier?: { app: number; asset: number };
-}
-
-export type WalletProtocolAction =
-	| "connect"
-	| "sign"
-	| "data"
-	| "network"
-	| "swap";
+export type WalletProtocolAction = "connect" | "sign" | "data";
 
 export type WalletResponseAction =
 	| "ready"
 	| "connect"
 	| "signed"
-	| "added"
 	| "error"
 	| "close";
 
@@ -133,29 +104,10 @@ export interface SignDataWalletResponse {
 	authenticatorData: Uint8Array;
 }
 
-export interface AddNetworkRequest {
-	action: "network";
-	network: unknown;
-}
-
-export interface AddNetworkResponse {
-	action: "added";
-	network: Network;
-	networks?: Network[];
-}
-
-export interface SwapRequest {
-	action: "swap";
-	tx1: string;
-	tx2: string;
-}
-
 export type WalletProtocolRequest =
 	| ConnectRequest
 	| SignTransactionsRequest
-	| SignDataRequest
-	| AddNetworkRequest
-	| SwapRequest;
+	| SignDataRequest;
 
 export type WalletProtocolResponse =
 	| ReadyResponse
@@ -163,5 +115,4 @@ export type WalletProtocolResponse =
 	| ProtocolErrorResponse
 	| ConnectResponse
 	| SignTransactionsResponse
-	| SignDataWalletResponse
-	| AddNetworkResponse;
+	| SignDataWalletResponse;
